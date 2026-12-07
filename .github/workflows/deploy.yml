@@ -39,7 +39,7 @@ jobs:
           printf 'window.APP_CONFIG={OWM_KEY:"%s"};\n' "$OWM_KEY" > dist/config.js
           python3 -m json.tool dist/manifest.webmanifest > /dev/null
           for f in icon-192.png icon-512.png maskable-512.png apple-touch-icon.png icon.svg favicon.ico; do test -f "dist/icons/$f"; done
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
 
