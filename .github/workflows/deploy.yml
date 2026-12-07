@@ -1,0 +1,54 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - name: Build site
+        env:
+          OWM_KEY: ${{ secrets.OPENWEATHER_API_KEY }}
+          OWNER: ${{ github.repository_owner }}
+          REPO: ${{ github.event.repository.name }}
+        run: |
+          set -euo pipefail
+          OWM_KEY="$(printf '%s' "$OWM_KEY" | tr -d '[:space:]')"
+          if ! [[ "$OWM_KEY" =~ ^[A-Za-z0-9]{16,64}$ ]]; then
+            echo "::error::The secret OPENWEATHER_API_KEY is missing or looks wrong. Add it under Settings > Secrets and variables > Actions, then run this workflow again."
+            exit 1
+          fi
+          mkdir dist
+          cp -r index.html 404.html offline.html styles.css theme.js app.js sw.js manifest.webmanifest robots.txt sitemap.xml .nojekyll icons dist/
+          SITE="https://$(printf '%s' "$OWNER" | tr '[:upper:]' '[:lower:]').github.io/${REPO}/"
+          sed -i "s|__SITE_URL__|${SITE}|g" dist/index.html dist/404.html dist/robots.txt dist/sitemap.xml
+          printf 'window.APP_CONFIG={OWM_KEY:"%s"};\n' "$OWM_KEY" > dist/config.js
+          python3 -m json.tool dist/manifest.webmanifest > /dev/null
+          for f in icon-192.png icon-512.png maskable-512.png apple-touch-icon.png icon.svg favicon.ico; do test -f "dist/icons/$f"; done
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
